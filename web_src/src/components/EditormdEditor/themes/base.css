@@ -1042,6 +1042,8 @@
 .diagram-stage > svg {
   width: var(--diagram-width, auto);
   max-height: 100%;
+  /* 未缩放时提示可放大（pele 缩放后会内联改成 grab/grabbing） */
+  cursor: zoom-in;
 }
 
 .diagram-stage > svg:focus-visible {

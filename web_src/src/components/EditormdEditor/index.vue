@@ -6,7 +6,6 @@
     :aria-label="t('page.diagram.preview')"
     @keydown.esc.capture.stop.prevent
     @keyup.esc.stop="diagramDialog?.close()"
-    @wheel.prevent
     @close="clearPreview"
   >
     <header>
@@ -157,6 +156,71 @@ const diagramOptions = {
     FORBID_ATTR: ['onload', 'onerror', 'onclick'],
     RETURN_DOM_FRAGMENT: true
   })
+}
+
+// 大图预览交互：Ctrl+滚轮缩放由 pele 自带；普通滚轮保持原生滚动。
+// 右键拖拽平移 pele 不支持（其拖拽只认左键按下），把右键按下克隆成
+// 左键事件转发给 pele，后续移动/抬起沿用真实指针事件，平移与边界
+// 钳制、grab 光标均由 pele 内部完成。
+const wirePan = (stage: HTMLElement) => {
+  let tracking = -1
+  let downX = 0
+  let downY = 0
+  let moved = false
+
+  const down = (e: PointerEvent) => {
+    if (e.button !== 2 || e.pointerType !== 'mouse') return
+    const zoom = preview?.zoom
+    const active = !!zoom && zoom.scale > zoom.fit * 1.001
+    tracking = active ? e.pointerId : -1
+    moved = false
+    downX = e.clientX
+    downY = e.clientY
+    if (!active) return
+    stage.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      pointerId: e.pointerId,
+      pointerType: 'mouse',
+      isPrimary: e.isPrimary,
+      button: 0,
+      buttons: 2,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pressure: e.pressure
+    }))
+  }
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== tracking) return
+    if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) >= 4) moved = true
+  }
+  const up = (e: PointerEvent) => {
+    if (e.pointerId === tracking) tracking = -1
+  }
+  // 拖拽后的松键不应弹出右键菜单；未拖动的右键照常
+  const menu = (e: MouseEvent) => {
+    if (moved) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+  // Ctrl+滚轮交给 pele 缩放，这里只拦默认行为，避免触发浏览器整页缩放
+  const wheel = (e: WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault()
+  }
+  const pairs: Array<[string, EventListener]> = [
+    ['pointerdown', down],
+    ['pointermove', move],
+    ['pointerup', up],
+    ['pointercancel', up],
+    ['contextmenu', menu]
+  ]
+  for (const [name, fn] of pairs) stage.addEventListener(name, fn)
+  stage.addEventListener('wheel', wheel, { passive: false })
+  return () => {
+    for (const [name, fn] of pairs) stage.removeEventListener(name, fn)
+    stage.removeEventListener('wheel', wheel)
+  }
 }
 
 const renderMermaid = async (root: HTMLElement) => {
@@ -945,7 +1009,10 @@ graph LR
 // ============================================
 // 挂载时初始化
 // ============================================
+let unwirePan: (() => void) | undefined
+
 onMounted(async () => {
+  unwirePan = diagramStage.value ? wirePan(diagramStage.value) : undefined
   try {
     await initEditor()
   } catch (error) {
@@ -957,6 +1024,7 @@ onMounted(async () => {
 // 卸载时清理
 // ============================================
 onBeforeUnmount(() => {
+  unwirePan?.()
   clearDiagrams()
   clearPreview()
   // 销毁 Viewer 实例

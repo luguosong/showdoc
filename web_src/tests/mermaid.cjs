@@ -54,6 +54,36 @@ async function check() {
     assert.notEqual(await preview.getAttribute('viewBox'), initial)
     await page.locator('.pele-zoom-reset').click()
     assert.equal(await preview.getAttribute('viewBox'), initial)
+
+    // Ctrl+滚轮缩放（pele 只在带 Ctrl 时接管）
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -120)
+    await page.keyboard.up('Control')
+    const zoomed = await preview.getAttribute('viewBox')
+    assert.notEqual(zoomed, initial)
+
+    // 右键拖拽平移：viewBox 随拖动变化
+    const stageBox = await page.locator('.diagram-stage').boundingBox()
+    await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(stageBox.x + stageBox.width / 2 + 90, stageBox.y + stageBox.height / 2 + 60, { steps: 4 })
+    assert.notEqual(await preview.getAttribute('viewBox'), zoomed)
+    await page.mouse.up({ button: 'right' })
+
+    // 拖拽后的右键不弹菜单；未拖动的右键照常
+    const menuEvent = () => preview.evaluate(el => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+      el.dispatchEvent(e)
+      return e.defaultPrevented
+    })
+    assert.ok(await menuEvent())
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.up({ button: 'right' })
+    assert.ok(!(await menuEvent()))
+
+    // 复位后回到原图取景
+    await page.locator('.pele-zoom-reset').click()
+    assert.equal(await preview.getAttribute('viewBox'), initial)
     await page.keyboard.press('Escape')
     await preview.waitFor({ state: 'detached' })
   } finally {
