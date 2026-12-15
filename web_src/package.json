@@ -15,6 +15,7 @@
     "dompurify": "^3.4.5",
     "highlight.js": "^11.7.0",
     "mitt": "^3.0.0",
+    "pele": "1.13.0",
     "pinia": "^2.0.33",
     "sortablejs": "^1.15.6",
     "v-viewer": "^3.0.0",

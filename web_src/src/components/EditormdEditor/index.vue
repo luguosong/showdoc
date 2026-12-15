@@ -1,5 +1,22 @@
 <template>
   <div :id="editorId" class="main-editor"></div>
+  <dialog
+    ref="diagramDialog"
+    class="diagram-dialog"
+    :aria-label="t('page.diagram.preview')"
+    @keydown.esc.capture.stop.prevent
+    @keyup.esc.stop="diagramDialog?.close()"
+    @wheel.prevent
+    @close="clearPreview"
+  >
+    <header>
+      {{ t('page.diagram.preview') }}
+      <button type="button" :aria-label="t('common.close')" @click="diagramDialog?.close()">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </header>
+    <div ref="diagramStage" class="diagram-stage"></div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
@@ -8,6 +25,7 @@ import { useI18n } from 'vue-i18n'
 import { getUserInfo } from '@/models/user'
 import { getServerHost, getStaticPath } from '@/utils/system'
 import { copyToClipboard } from '@/utils/tools'
+import type { Mounted } from 'pele'
 import Viewer from 'viewerjs'
 import 'viewerjs/dist/viewer.css'
 
@@ -114,7 +132,101 @@ let instance: any = null
 const editorId = ref(props.id)
 const editorPathRef = ref('')
 const userToken = ref('')
-const mermaidLoaded = ref(false)
+const diagramDialog = ref<HTMLDialogElement>()
+const diagramStage = ref<HTMLDivElement>()
+const diagrams: Mounted[] = []
+let preview: Mounted | undefined
+
+const clearPreview = () => {
+  preview?.destroy()
+  preview = undefined
+  diagramStage.value?.replaceChildren()
+}
+
+const clearDiagrams = () => {
+  for (const diagram of diagrams) diagram.destroy()
+  diagrams.length = 0
+}
+
+const diagramOptions = {
+  images: false,
+  links: false,
+  sanitize: (svg: string) => (window as any).DOMPurify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ['script', 'foreignObject'],
+    FORBID_ATTR: ['onload', 'onerror', 'onclick'],
+    RETURN_DOM_FRAGMENT: true
+  })
+}
+
+const renderMermaid = async (root: HTMLElement) => {
+  // Editor.md 每次编辑都会替换预览区，先断开旧图的尺寸监听。
+  clearDiagrams()
+  const blocks = root.querySelectorAll<HTMLElement>('.mermaid[data-src]')
+  if (!blocks.length) return
+
+  let pele: typeof import('pele')
+  try {
+    pele = await import('pele')
+  } catch {
+    for (const block of blocks) block.textContent = t('page.diagram.failed')
+    return
+  }
+  for (const block of blocks) {
+    if (!block.isConnected) continue
+    try {
+      const bytes = Uint8Array.from(atob(block.dataset.src!), c => c.charCodeAt(0))
+      const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      const canvas = document.createElement('div')
+      const expand = document.createElement('button')
+      expand.type = 'button'
+      expand.className = 'diagram-expand'
+      expand.textContent = t('page.diagram.zoom_in')
+      expand.setAttribute('aria-haspopup', 'dialog')
+      block.replaceChildren(canvas, expand)
+
+      const open = () => {
+        const dialog = diagramDialog.value
+        const stage = diagramStage.value
+        if (!dialog || !stage || dialog.open || expand.hidden) return
+        dialog.showModal()
+        // 固定原图的布局宽度，避免弹窗重新排列分支。
+        preview = pele.mount(stage, source, {
+          ...diagramOptions,
+          maxWidth: canvas.clientWidth,
+          onRender: ({ width, height }) => {
+            stage.style.setProperty('--diagram-width', `min(${width * 2}px, 94cqw, ${94 * width / height}cqh)`)
+          },
+          zoom: {
+            always: true,
+            labels: {
+              zoomIn: t('page.diagram.zoom_in'),
+              zoomOut: t('page.diagram.zoom_out'),
+              reset: t('page.diagram.fit')
+            }
+          }
+        })
+        stage.querySelector('svg')?.focus({ preventScroll: true })
+      }
+      canvas.ondblclick = () => {
+        window.getSelection()?.removeAllRanges()
+        open()
+      }
+      expand.onclick = open
+      diagrams.push(pele.mount(canvas, source, {
+        ...diagramOptions,
+        zoom: false,
+        onRender: () => { expand.hidden = false },
+        onError: () => {
+          expand.hidden = true
+          canvas.querySelector('.pele-error')?.prepend(t('page.diagram.failed') + '\n')
+        }
+      }))
+    } catch {
+      block.textContent = t('page.diagram.failed')
+    }
+  }
+}
 
 // ============================================
 // 加载脚本和样式
@@ -458,6 +570,7 @@ const dealWithContent = async () => {
         caseSensitive: false,
         accuracy: 'partially',
         ignoreJoiners: true,
+        exclude: ['.mermaid', '.mermaid *'],
       })
       // 清除代码块内的 <mark> 标签，恢复原始文本
       $container.find('pre mark').each(function (this: HTMLElement) {
@@ -569,8 +682,9 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
       loadScript(`${editorPath}lib/raphael.min.js`)
     ])
 
-    // 第二批：d3 和 flowchart
+    // sequence-diagram 依赖 underscore
     await Promise.all([
+      loadScript(`${editorPath}lib/underscore.min.js`),
       loadScript(`${editorPath}lib/d3@5.min.js`),
       loadScript(`${editorPath}lib/flowchart.min.js?v=2`)
     ])
@@ -580,7 +694,6 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
       loadScript(`${editorPath}lib/purify.min.js`),
       loadScript(`${editorPath}xss.min.js`),
       loadScript(`${editorPath}lib/marked.min.js`),
-      loadScript(`${editorPath}lib/underscore.min.js`),
       loadScript(`${editorPath}lib/sequence-diagram.min.js`),
       loadScript(`${editorPath}lib/jquery.flowchart.min.js`),
       loadScript(`${editorPath}lib/jquery.mark.min.js`),
@@ -591,7 +704,7 @@ const loadEditormdDeps = async (editorPath: string): Promise<void> => {
 
     // 加载 editormd.js
     // ⚠️ 修改 editormd.js 文件后必须更新版本号，防止浏览器/CDN 缓存
-    const editormdJsUrl = `${editorPath}editormd.js?v=48`
+    const editormdJsUrl = `${editorPath}editormd.js?v=49`
     await loadScript(editormdJsUrl)
 
     // 验证 editormd 对象是否已注册到全局
@@ -654,6 +767,7 @@ const initEditor = async () => {
       tex: true,
       flowChart: true,
       sequenceDiagram: true,
+      renderMermaid,
       // 关闭编辑器自身的 TOC 渲染，避免与新版 TOC 组件重复
       toc: false,
       tocm: false,
@@ -812,21 +926,9 @@ graph LR
     }
 
     if (props.mode === 'editor') {
-      // 编辑模式：默认加载 mermaid
-      if (!mermaidLoaded.value) {
-        await loadScript(`${editorPathRef.value}lib/mermaid.min.js`)
-        mermaidLoaded.value = true
-      }
-
       instance = editormd(editorId.value, editorConfig)
       // dealWithContent 将在 onload 回调中执行，确保编辑器完全初始化
     } else {
-      // 预览模式：按需加载 mermaid
-      const needMermaid = (props.modelValue || '').toLowerCase().indexOf('mermaid') > -1
-      if (needMermaid && !mermaidLoaded.value) {
-        await loadScript(`${editorPathRef.value}lib/mermaid.min.js`)
-        mermaidLoaded.value = true
-      }
       instance = editormd.markdownToHTML(editorId.value, editorConfig)
       // 预览模式：等待一小段时间确保 DOM 完全准备好
       setTimeout(() => {
@@ -855,6 +957,8 @@ onMounted(async () => {
 // 卸载时清理
 // ============================================
 onBeforeUnmount(() => {
+  clearDiagrams()
+  clearPreview()
   // 销毁 Viewer 实例
   const $ = (window as any).$
   if ($ && editorId.value) {

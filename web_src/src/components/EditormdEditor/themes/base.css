@@ -921,6 +921,138 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
+/* ========== Mermaid 图表 ========== */
+.main-editor .mermaid,
+.diagram-dialog {
+  --pele-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif;
+  --pele-bg: var(--editormd-bg-primary);
+  --pele-fg: var(--editormd-text-color);
+  --pele-muted: var(--editormd-text-secondary);
+  --pele-line: #536984;
+  --pele-surface: #eff6ff;
+  --pele-surface-alt: #dbeafe;
+  --pele-border: #83a8d5;
+  --pele-accent: var(--editormd-accent-blue);
+  --pele-radius: 7px;
+}
+
+[data-theme="dark"] .main-editor .mermaid,
+[data-theme="dark"] .diagram-dialog {
+  --pele-line: #a8bdd7;
+  --pele-surface: #243b55;
+  --pele-surface-alt: #314e71;
+  --pele-border: #7299c7;
+}
+
+.main-editor .mermaid {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 16px 0;
+  padding: 32px 0 8px;
+  border: 1px solid var(--editormd-border-color);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.main-editor .mermaid svg.pele {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.pele-flowchart .pele-edges {
+  stroke-width: 1.4;
+}
+
+.pele-flowchart .pele-shape-diam > polygon {
+  fill: var(--pele-surface-alt);
+  stroke: var(--pele-accent);
+}
+
+.main-editor .mermaid .pele-error {
+  padding: 0 12px;
+}
+
+.main-editor .mermaid .diagram-expand,
+.diagram-dialog header button {
+  color: var(--editormd-accent-blue);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 32px;
+  min-width: 36px;
+}
+
+.main-editor .mermaid .diagram-expand {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.main-editor .mermaid .diagram-expand:hover,
+.diagram-dialog header button:hover {
+  background: var(--editormd-accent-blue-bg-hover);
+}
+
+.diagram-dialog {
+  width: 96vw;
+  height: 94vh;
+  height: 94dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--pele-fg);
+  background: var(--pele-bg);
+  overscroll-behavior: contain;
+}
+
+.diagram-dialog::backdrop {
+  background: rgb(12 21 37 / 65%);
+}
+
+.diagram-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 12px 0 18px;
+  border-bottom: 1px solid var(--editormd-border-color);
+  font-weight: 600;
+}
+
+.diagram-stage {
+  container-type: size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: calc(100% - 48px);
+  overflow: hidden;
+}
+
+.diagram-stage > svg {
+  width: var(--diagram-width, auto);
+  max-height: 100%;
+}
+
+.diagram-stage > svg:focus-visible {
+  outline: 2px solid var(--editormd-accent-blue-border);
+}
+
+.diagram-stage .pele-zoom button {
+  width: 32px !important;
+  height: 32px !important;
+}
+
 /* ========== Mindmap/Markmap 主题样式 ========== */
 /* 思维导图容器 */
 .editormd-preview-container .language-markmap,

@@ -6,6 +6,13 @@ export default {
   name: '姓名',
   addtime: '添加时间',
   title: '标题',
+  diagram: {
+    preview: '图表预览',
+    zoom_in: '放大',
+    zoom_out: '缩小',
+    fit: '适应窗口',
+    failed: '图表加载失败',
+  },
   show: {
     title: '单页分享',
     load_failed: '加载失败',

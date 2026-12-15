@@ -75,6 +75,8 @@ export default defineConfig(({ mode }) => {
           manualChunks: (id) => {
             // node_modules 分组：按依赖类型分离
             if (id.includes('node_modules')) {
+              // 无图文档不加载 Pele
+              if (id.includes('/node_modules/pele/')) return 'pele'
               // Vue 核心库
               if (id.match(/vue|pinia|vue-router/)) {
                 return 'vendor-vue'

@@ -61,7 +61,7 @@
         <!-- Markdown 内容 -->
         <div id="page_md_content" class="page_content_main">
           <EditormdEditor
-            v-if="content"
+            v-if="pageId && content"
             :key="`${pageId}-${isFullPage}`"
             v-model="content"
             mode="preview"

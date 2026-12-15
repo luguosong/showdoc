@@ -6,6 +6,13 @@ export default {
   name: 'Name',
   addtime: 'Add Time',
   title: 'Title',
+  diagram: {
+    preview: 'Diagram preview',
+    zoom_in: 'Zoom in',
+    zoom_out: 'Zoom out',
+    fit: 'Fit to window',
+    failed: 'Failed to load diagram',
+  },
   show: {
     title: 'Single Page Share',
     load_failed: 'Load Failed',
