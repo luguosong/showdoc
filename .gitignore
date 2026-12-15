@@ -13,6 +13,7 @@ web_src//test/e2e/reports/
 web_src/selenium-debug.log
 
 # Editor directories and files
+/.idea/
 web_src/.idea
 web_src/.vscode
 web_src/*.suo
