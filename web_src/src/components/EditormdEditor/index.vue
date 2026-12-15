@@ -159,43 +159,98 @@ const diagramOptions = {
 }
 
 // 大图预览交互：Ctrl+滚轮缩放由 pele 自带；普通滚轮保持原生滚动。
-// 右键拖拽平移 pele 不支持（其拖拽只认左键按下），把右键按下克隆成
-// 左键事件转发给 pele，后续移动/抬起沿用真实指针事件，平移与边界
-// 钳制、grab 光标均由 pele 内部完成。
+// 右键拖拽平移：缩放后把右键按下克隆成左键事件转发给 pele（其拖拽
+// 只认左键按下，平移与边界钳制由 pele 完成）；未缩放时 pele 没有平移
+// 空间，直接平移 svg 的 transform（至少保留 48px 可见，防拖丢），
+// pele 复位回原图取景时归零。
+const PAN_KEEP = 48
+
 const wirePan = (stage: HTMLElement) => {
+  let x = 0
+  let y = 0
   let tracking = -1
   let downX = 0
   let downY = 0
+  let lastX = 0
+  let lastY = 0
   let moved = false
+  let mo: MutationObserver | undefined
 
+  const svg = () => stage.querySelector('svg')
+  const zoomed = () => {
+    const zoom = preview?.zoom
+    return !!zoom && zoom.scale > zoom.fit * 1.001
+  }
+  const apply = () => {
+    const el = svg()
+    if (el) el.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''
+  }
+  const moveBy = (dx: number, dy: number) => {
+    const el = svg()
+    if (!el) return
+    const box = stage.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
+    x += Math.min(Math.max(dx, box.left + PAN_KEEP - rect.right), box.right - PAN_KEEP - rect.left)
+    y += Math.min(Math.max(dy, box.top + PAN_KEEP - rect.bottom), box.bottom - PAN_KEEP - rect.top)
+    apply()
+  }
+  // 每次打开挂到新 svg 上；pele 复位回原图取景时清掉 transform
+  const reset = () => {
+    x = 0
+    y = 0
+    mo?.disconnect()
+    mo = undefined
+    const el = svg()
+    if (el) {
+      mo = new MutationObserver(() => {
+        if (!zoomed()) {
+          x = 0
+          y = 0
+          apply()
+        }
+      })
+      mo.observe(el, { attributes: true, attributeFilter: ['viewBox'] })
+    }
+    apply()
+  }
   const down = (e: PointerEvent) => {
     if (e.button !== 2 || e.pointerType !== 'mouse') return
-    const zoom = preview?.zoom
-    const active = !!zoom && zoom.scale > zoom.fit * 1.001
-    tracking = active ? e.pointerId : -1
+    tracking = e.pointerId
     moved = false
     downX = e.clientX
     downY = e.clientY
-    if (!active) return
-    stage.dispatchEvent(new PointerEvent('pointerdown', {
-      bubbles: true,
-      cancelable: true,
-      pointerId: e.pointerId,
-      pointerType: 'mouse',
-      isPrimary: e.isPrimary,
-      button: 0,
-      buttons: 2,
-      clientX: e.clientX,
-      clientY: e.clientY,
-      pressure: e.pressure
-    }))
+    lastX = e.clientX
+    lastY = e.clientY
+    if (zoomed()) {
+      stage.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: e.pointerId,
+        pointerType: 'mouse',
+        isPrimary: e.isPrimary,
+        button: 0,
+        buttons: 2,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        pressure: e.pressure
+      }))
+    } else {
+      stage.setPointerCapture(e.pointerId)
+      svg()?.classList.add('panning')
+    }
   }
   const move = (e: PointerEvent) => {
     if (e.pointerId !== tracking) return
     if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) >= 4) moved = true
+    if (zoomed()) return
+    if (moved) moveBy(e.clientX - lastX, e.clientY - lastY)
+    lastX = e.clientX
+    lastY = e.clientY
   }
   const up = (e: PointerEvent) => {
-    if (e.pointerId === tracking) tracking = -1
+    if (e.pointerId !== tracking) return
+    tracking = -1
+    svg()?.classList.remove('panning')
   }
   // 拖拽后的松键不应弹出右键菜单；未拖动的右键照常
   const menu = (e: MouseEvent) => {
@@ -217,9 +272,13 @@ const wirePan = (stage: HTMLElement) => {
   ]
   for (const [name, fn] of pairs) stage.addEventListener(name, fn)
   stage.addEventListener('wheel', wheel, { passive: false })
-  return () => {
-    for (const [name, fn] of pairs) stage.removeEventListener(name, fn)
-    stage.removeEventListener('wheel', wheel)
+  return {
+    unwire: () => {
+      mo?.disconnect()
+      for (const [name, fn] of pairs) stage.removeEventListener(name, fn)
+      stage.removeEventListener('wheel', wheel)
+    },
+    reset
   }
 }
 
@@ -270,6 +329,7 @@ const renderMermaid = async (root: HTMLElement) => {
             }
           }
         })
+        pan?.reset()
         stage.querySelector('svg')?.focus({ preventScroll: true })
       }
       canvas.ondblclick = () => {
@@ -1009,10 +1069,10 @@ graph LR
 // ============================================
 // 挂载时初始化
 // ============================================
-let unwirePan: (() => void) | undefined
+let pan: ReturnType<typeof wirePan> | undefined
 
 onMounted(async () => {
-  unwirePan = diagramStage.value ? wirePan(diagramStage.value) : undefined
+  pan = diagramStage.value ? wirePan(diagramStage.value) : undefined
   try {
     await initEditor()
   } catch (error) {
@@ -1024,7 +1084,7 @@ onMounted(async () => {
 // 卸载时清理
 // ============================================
 onBeforeUnmount(() => {
-  unwirePan?.()
+  pan?.unwire()
   clearDiagrams()
   clearPreview()
   // 销毁 Viewer 实例

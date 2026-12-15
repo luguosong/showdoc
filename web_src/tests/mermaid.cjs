@@ -84,6 +84,16 @@ async function check() {
     // 复位后回到原图取景
     await page.locator('.pele-zoom-reset').click()
     assert.equal(await preview.getAttribute('viewBox'), initial)
+
+    // 未缩放（复位后）也支持右键拖拽：平移 svg 的 transform
+    const stageBox2 = await page.locator('.diagram-stage').boundingBox()
+    await page.mouse.move(stageBox2.x + stageBox2.width / 2, stageBox2.y + stageBox2.height / 2)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(stageBox2.x + stageBox2.width / 2 - 100, stageBox2.y + stageBox2.height / 2 + 50, { steps: 4 })
+    await page.mouse.up({ button: 'right' })
+    assert.match(await preview.evaluate(el => el.style.transform), /^translate\(-[\d.]+px, [\d.]+px\)$/)
+    assert.ok(await menuEvent())
+
     await page.keyboard.press('Escape')
     await preview.waitFor({ state: 'detached' })
   } finally {

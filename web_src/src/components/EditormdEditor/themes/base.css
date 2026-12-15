@@ -1046,6 +1046,10 @@
   cursor: zoom-in;
 }
 
+.diagram-stage > svg.panning {
+  cursor: grabbing !important;
+}
+
 .diagram-stage > svg:focus-visible {
   outline: 2px solid var(--editormd-accent-blue-border);
 }
