@@ -50,6 +50,12 @@ async function check() {
     const preview = page.locator('dialog[open] .diagram-stage > svg')
     const initial = await preview.getAttribute('viewBox')
     assert.equal(initial, await chart.getAttribute('viewBox'))
+
+    // 底部操作提示：四段文案齐全
+    const help = page.locator('.diagram-help')
+    await help.waitFor()
+    assert.equal(await help.locator('span').count(), 4)
+    assert.ok((await help.textContent() ?? '').includes('双击'))
     await page.locator('.pele-zoom-in').click()
     assert.notEqual(await preview.getAttribute('viewBox'), initial)
     await page.locator('.pele-zoom-reset').click()

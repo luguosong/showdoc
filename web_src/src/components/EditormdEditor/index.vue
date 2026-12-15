@@ -15,6 +15,12 @@
       </button>
     </header>
     <div ref="diagramStage" class="diagram-stage"></div>
+    <footer class="diagram-help">
+      <span>{{ t('page.diagram.help_dblclick') }}</span>
+      <span>{{ t('page.diagram.help_zoom') }}</span>
+      <span>{{ t('page.diagram.help_pan') }}</span>
+      <span>{{ t('page.diagram.help_keys') }}</span>
+    </footer>
   </dialog>
 </template>
 

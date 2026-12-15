@@ -12,6 +12,10 @@ export default {
     zoom_out: 'Zoom out',
     fit: 'Fit to window',
     failed: 'Failed to load diagram',
+    help_dblclick: 'Double-click zoom in / fit',
+    help_zoom: 'Ctrl+scroll zoom',
+    help_pan: 'Right-drag pan',
+    help_keys: '+/− zoom · 0 fit · arrow keys pan · Esc close',
   },
   show: {
     title: 'Single Page Share',

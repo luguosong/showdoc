@@ -12,6 +12,10 @@ export default {
     zoom_out: '缩小',
     fit: '适应窗口',
     failed: '图表加载失败',
+    help_dblclick: '双击 放大 / 还原',
+    help_zoom: 'Ctrl+滚轮 缩放',
+    help_pan: '右键拖拽 平移',
+    help_keys: '+/− 缩放 · 0 适应窗口 · 方向键平移 · Esc 关闭',
   },
   show: {
     title: '单页分享',

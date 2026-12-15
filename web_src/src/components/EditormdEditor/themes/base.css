@@ -1007,6 +1007,8 @@
   height: 94dvh;
   max-width: 100vw;
   max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   margin: auto;
   padding: 0;
   border: 0;
@@ -1035,8 +1037,24 @@
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  height: calc(100% - 48px);
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
+}
+
+.diagram-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--editormd-border-color);
+  color: var(--editormd-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  user-select: none;
 }
 
 .diagram-stage > svg {
