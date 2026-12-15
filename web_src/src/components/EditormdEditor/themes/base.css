@@ -1007,8 +1007,6 @@
   height: 94dvh;
   max-width: 100vw;
   max-height: 100dvh;
-  display: flex;
-  flex-direction: column;
   margin: auto;
   padding: 0;
   border: 0;
@@ -1016,6 +1014,13 @@
   color: var(--pele-fg);
   background: var(--pele-bg);
   overscroll-behavior: contain;
+}
+
+/* flex 布局只作用于打开态：UA 对关闭 dialog 的 display:none 必须保留，
+   否则未打开的弹窗会以 96vw×94dvh 渲染在文档流里 */
+.diagram-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .diagram-dialog::backdrop {

@@ -30,6 +30,10 @@ async function check() {
     await page.goto('https://showdoc.test/#/page/1')
     const chart = page.locator('.mermaid svg.pele-flowchart')
     await chart.waitFor()
+    // 未打开的预览弹窗不得占据文档流（display:flex 曾覆盖 UA 的 dialog:not([open]){display:none}）
+    const dialog = page.locator('dialog.diagram-dialog')
+    assert.ok(!(await dialog.isVisible()))
+    assert.equal(await dialog.evaluate(el => getComputedStyle(el).display), 'none')
     await page.locator('.mermaid .pele-error').waitFor()
     assert.equal(await page.locator('.mermaid svg.pele').count(), 2)
     assert.equal(await page.locator('.diagram-expand:visible').count(), 2)
